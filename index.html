@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS·DRIFT — Random Access Portal</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Syncopate:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0A0A0A;
+      --fg: #E8E8E6;
+      --muted: #555;
+      --subtle: #1A1A1A;
+      --border: #252525;
+      --accent-line: #333;
+      --grid-color: rgba(255,255,255,0.02);
+      --scan-color: rgba(255,255,255,0.03);
+      --topbar-bg: rgba(10,10,10,0.92);
+    }
+    body.day {
+      --bg: #F5F5F3;
+      --fg: #0A0A0A;
+      --muted: #AAA;
+      --subtle: #EBEBEB;
+      --border: #D8D8D8;
+      --accent-line: #CCC;
+      --grid-color: rgba(0,0,0,0.03);
+      --scan-color: rgba(0,0,0,0.02);
+      --topbar-bg: rgba(245,245,243,0.92);
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'IBM Plex Mono', 'Courier New', monospace;
+      transition: background 0.5s, color 0.5s;
+      overflow-x: hidden;
+    }
+
+    /* Grid overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(var(--grid-color) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* Scanline */
+    #scanline {
+      position: fixed;
+      left: 0; right: 0;
+      height: 2px;
+      background: var(--scan-color);
+      pointer-events: none;
+      z-index: 1;
+      top: 0;
+    }
+
+    /* Corner decorations */
+    .corner {
+      position: fixed;
+      width: 20px; height: 20px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .corner.tl { top: 18px; left: 18px; border-top: 1px solid var(--muted); border-left: 1px solid var(--muted); }
+    .corner.tr { top: 18px; right: 18px; border-top: 1px solid var(--muted); border-right: 1px solid var(--muted); }
+    .corner.bl { bottom: 18px; left: 18px; border-bottom: 1px solid var(--muted); border-left: 1px solid var(--muted); }
+    .corner.br { bottom: 18px; right: 18px; border-bottom: 1px solid var(--muted); border-right: 1px solid var(--muted); }
+
+    /* Top bar */
+    #topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 40px;
+      border-bottom: 1px solid var(--border);
+      background: var(--topbar-bg);
+      backdrop-filter: blur(10px);
+    }
+    #topbar .left { display: flex; align-items: center; gap: 16px; }
+    #topbar .right { display: flex; align-items: center; gap: 32px; }
+    .pulse-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--fg);
+      animation: pulseRing 3s ease-in-out infinite;
+    }
+    .label-small { font-size: 10px; letter-spacing: 0.25em; color: var(--muted); }
+    .label-mono { font-size: 10px; letter-spacing: 0.15em; color: var(--muted); font-variant-numeric: tabular-nums; }
+    #theme-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 10px;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      font-family: 'IBM Plex Mono', monospace;
+      transition: all 0.3s;
+    }
+    #theme-btn:hover { border-color: var(--fg); color: var(--fg); }
+
+    /* Main content */
+    main {
+      max-width: 940px;
+      margin: 0 auto;
+      padding: 120px 40px 80px;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Section divider row */
+    .section-label {
+      font-size: 9px;
+      letter-spacing: 0.35em;
+      color: var(--muted);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .section-label .line {
+      flex: 1; height: 1px; background: var(--border);
+    }
+    .section-label .right-text { white-space: nowrap; }
+
+    /* Hero */
+    #hero { margin-bottom: 72px; animation: fadeUp 0.6s ease forwards; }
+    .hero-eyebrow {
+      font-size: 9px;
+      letter-spacing: 0.4em;
+      color: var(--muted);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hero-eyebrow .line-r {
+      flex: 1; height: 1px;
+      background: linear-gradient(90deg, var(--border), transparent);
+    }
+    h1 {
+      font-family: 'Syncopate', sans-serif;
+      font-size: clamp(30px, 6vw, 68px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      margin-bottom: 20px;
+    }
+    h1 span { color: var(--muted); }
+    .hero-sub {
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      line-height: 1.9;
+      max-width: 440px;
+    }
+
+    /* Step blocks */
+    .step-block { margin-bottom: 64px; animation: fadeUp 0.6s ease both; }
+    .step-block:nth-child(2) { animation-delay: 0.1s; }
+    .step-block:nth-child(3) { animation-delay: 0.2s; }
+    .step-block:nth-child(4) { animation-delay: 0.3s; }
+
+    .step-q {
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    /* Mood buttons */
+    #moods { display: flex; gap: 12px; flex-wrap: wrap; }
+    .mood-btn {
+      padding: 14px 24px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 10px;
+      transition: all 0.2s;
+    }
+    .mood-btn:hover { transform: translateY(-1px); border-color: var(--fg); color: var(--fg); }
+    .mood-btn.active { border-color: var(--fg); color: var(--fg); background: var(--subtle); }
+    .mood-btn .glyph { font-size: 14px; opacity: 0.7; }
+    #mood-desc {
+      font-size: 9px;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+      margin-top: 10px;
+      min-height: 16px;
+      animation: fadeUp 0.3s ease;
+    }
+
+    /* Category grid */
+    #cat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .cat-card {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, border-color 0.2s, background 0.2s;
+      user-select: none;
+    }
+    .cat-card:hover { transform: translateY(-2px); }
+    .cat-card .active-dot {
+      position: absolute; top: 9px; right: 9px;
+      width: 5px; height: 5px; border-radius: 50%;
+      display: none;
+    }
+    .cat-card.active .active-dot { display: block; }
+    .cat-icon { font-size: 22px; margin-bottom: 12px; color: var(--muted); transition: color 0.2s; }
+    .cat-card.active .cat-icon { /* color set inline */ }
+    .cat-name {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-weight: 700;
+      transition: color 0.2s;
+    }
+    .cat-card.active .cat-name { color: var(--fg); }
+    .cat-desc { font-size: 8px; letter-spacing: 0.1em; color: var(--muted); line-height: 1.6; }
+    .cat-count { margin-top: 14px; font-size: 8px; letter-spacing: 0.1em; color: var(--muted); transition: color 0.2s; }
+
+    /* Launch area */
+    #launch-area {
+      display: flex;
+      align-items: center;
+      gap: 40px;
+      flex-wrap: wrap;
+    }
+
+    #launch-btn {
+      width: 180px; height: 180px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: not-allowed;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px;
+      font-family: 'IBM Plex Mono', monospace;
+      opacity: 0.4;
+      transition: all 0.3s;
+      flex-shrink: 0;
+    }
+    #launch-btn.ready {
+      border-color: var(--fg);
+      color: var(--fg);
+      cursor: pointer;
+      opacity: 1;
+    }
+    #launch-btn.ready:hover { background: var(--subtle); transform: scale(1.02); }
+    #launch-btn.ready:active { transform: scale(0.97); }
+    #launch-btn.firing { animation: launchPulse 0.9s ease-out; background: var(--subtle); }
+
+    .launch-label {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.35em;
+      font-weight: 700;
+    }
+    .launch-ring {
+      width: 40px; height: 40px;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    #launch-btn.firing .launch-ring { animation: spinSlow 0.9s linear; }
+    #launch-btn.firing .launch-label { animation: flashIn 0.9s ease; }
+    .launch-pool { font-size: 8px; letter-spacing: 0.2em; color: var(--muted); }
+
+    /* Log panel */
+    #log-panel { flex: 1; min-width: 220px; }
+    #log-empty { color: var(--muted); }
+    #log-empty .log-title { font-size: 10px; letter-spacing: 0.15em; margin-bottom: 12px; }
+    #log-empty .log-line { font-size: 9px; letter-spacing: 0.1em; line-height: 1.9; color: var(--muted); opacity: 0.7; }
+    #log-result {
+      display: none;
+      padding: 20px 24px;
+      border: 1px solid;
+      animation: fadeUp 0.4s ease;
+    }
+    #log-result .log-tag { font-size: 8px; letter-spacing: 0.25em; color: var(--muted); margin-bottom: 10px; }
+    #log-result .log-cat {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 9px; letter-spacing: 0.2em; margin-bottom: 8px;
+    }
+    #log-result .log-site { font-size: 11px; letter-spacing: 0.1em; margin-bottom: 8px; }
+    #log-result .log-url { font-size: 8px; letter-spacing: 0.08em; color: var(--muted); word-break: break-all; line-height: 1.6; }
+
+    /* Footer */
+    #footer {
+      margin-top: 100px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    #footer .copy { font-size: 8px; letter-spacing: 0.2em; color: var(--muted); }
+    #footer-cats { display: flex; gap: 20px; flex-wrap: wrap; }
+    .footer-cat { font-size: 8px; letter-spacing: 0.2em; }
+
+    /* ── Animations ── */
+    @keyframes pulseRing {
+      0%, 100% { opacity: 0.8; transform: scale(1); }
+      50% { opacity: 0.3; transform: scale(1.15); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes flashIn {
+      0% { opacity: 0; letter-spacing: 0.5em; }
+      60% { opacity: 1; }
+      100% { letter-spacing: 0.35em; }
+    }
+    @keyframes launchPulse {
+      0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.35); }
+      70% { box-shadow: 0 0 0 24px rgba(255,255,255,0); }
+      100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+    }
+
+    @media (max-width: 600px) {
+      main { padding: 100px 20px 60px; }
+      #topbar { padding: 14px 20px; }
+      #topbar .right { gap: 16px; }
+      h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Scanline -->
+  <div id="scanline"></div>
+
+  <!-- Corner brackets -->
+  <div class="corner tl"></div>
+  <div class="corner tr"></div>
+  <div class="corner bl"></div>
+  <div class="corner br"></div>
+
+  <!-- Top bar -->
+  <header id="topbar">
+    <div class="left">
+      <div class="pulse-dot"></div>
+      <span class="label-small">NEXUS·DRIFT</span>
+    </div>
+    <div class="right">
+      <span class="label-mono" id="date-display"></span>
+      <span class="label-mono" id="time-display"></span>
+      <button id="theme-btn">◐ DAY</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <div id="hero">
+      <div class="hero-eyebrow">
+        <span>SYS·01</span>
+        <div class="line-r"></div>
+        <span>RANDOM ACCESS PORTAL</span>
+      </div>
+      <h1>DRIFT INTO<br><span>THE UNKNOWN</span></h1>
+      <p class="hero-sub">
+        Select your context vector. Define your frequency.<br>
+        Launch into a curated random destination.
+      </p>
+    </div>
+
+    <!-- Step 01: Intent -->
+    <div class="step-block">
+      <div class="section-label">
+        <span>01 ·· INTENT</span>
+        <div class="line"></div>
+      </div>
+      <p class="step-q">WHAT ARE YOU SEARCHING FOR?</p>
+      <div id="moods">
+        <button class="mood-btn" data-mood="explore" data-desc="Venture into unfamiliar territory">
+          <span class="glyph">↗</span> EXPLORE
+        </button>
+        <button class="mood-btn" data-mood="learn" data-desc="Absorb new knowledge">
+          <span class="glyph">∫</span> LEARN
+        </button>
+        <button class="mood-btn" data-mood="inspire" data-desc="Ignite creative thinking">
+          <span class="glyph">✦</span> INSPIRE
+        </button>
+        <button class="mood-btn" data-mood="wander" data-desc="No destination, just drift">
+          <span class="glyph">~</span> WANDER
+        </button>
+      </div>
+      <div id="mood-desc"></div>
+    </div>
+
+    <!-- Step 02: Domain -->
+    <div class="step-block">
+      <div class="section-label">
+        <span>02 ·· DOMAIN</span>
+        <div class="line"></div>
+        <span class="right-text" id="sel-count">0 SELECTED</span>
+      </div>
+      <p class="step-q">SELECT ONE OR MORE CHANNELS · RANDOMIZATION POOLS FROM YOUR CHOICES</p>
+      <div id="cat-grid"></div>
+    </div>
+
+    <!-- Step 03: Launch -->
+    <div class="step-block">
+      <div class="section-label">
+        <span>03 ·· LAUNCH</span>
+        <div class="line"></div>
+      </div>
+      <div id="launch-area">
+        <button id="launch-btn">
+          <span class="launch-label">LAUNCH</span>
+          <div class="launch-ring">↗</div>
+          <span class="launch-pool" id="pool-count">SELECT DOMAIN</span>
+        </button>
+
+        <div id="log-panel">
+          <div id="log-empty">
+            <div class="log-title">HOW IT WORKS</div>
+            <div class="log-line">01 &nbsp; Set your intent above</div>
+            <div class="log-line">02 &nbsp; Select one or more domains</div>
+            <div class="log-line">03 &nbsp; Click LAUNCH to open a random destination</div>
+            <div class="log-line">04 &nbsp; Repeat to drift further</div>
+          </div>
+          <div id="log-result">
+            <div class="log-tag">LAST TRANSMISSION</div>
+            <div class="log-cat" id="log-cat-name"></div>
+            <div class="log-site" id="log-site-name"></div>
+            <div class="log-url" id="log-site-url"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div id="footer">
+      <div class="copy">NEXUS·DRIFT ·· RANDOM ACCESS PORTAL ·· v0.1</div>
+      <div id="footer-cats"></div>
+    </div>
+  </main>
+
+  <script>
+    // ── Data ──────────────────────────────────────────────────────────────────
+    const CATEGORIES = {
+      COSMOS: {
+        icon: "◎", color: "#A8C8FF",
+        desc: "Space, astronomy & physics",
+        sites: [
+          { label: "NASA APOD", url: "https://apod.nasa.gov/apod/random_apod.html" },
+          { label: "ESA Image Archive", url: "https://www.esa.int/ESA_Multimedia/Images" },
+          { label: "NASA Eyes", url: "https://eyes.nasa.gov/" },
+          { label: "Hubble Gallery", url: "https://hubblesite.org/images/gallery" },
+          { label: "Space Weather", url: "https://www.spaceweather.com/" },
+          { label: "Sky Map Online", url: "https://www.skymaponline.net/" },
+          { label: "Stellarium", url: "https://stellarium-web.org/" },
+          { label: "JPL NASA Images", url: "https://www.jpl.nasa.gov/images" },
+        ],
+      },
+      SYNTHESIS: {
+        icon: "⬡", color: "#B8FFD9",
+        desc: "Science, research & discovery",
+        sites: [
+          { label: "arXiv Latest", url: "https://arxiv.org/search/?searchtype=all&order=-announced_date_first" },
+          { label: "PhysOrg", url: "https://phys.org/" },
+          { label: "Quanta Magazine", url: "https://www.quantamagazine.org/" },
+          { label: "Wikipedia Random", url: "https://en.wikipedia.org/wiki/Special:Random" },
+          { label: "Science Daily", url: "https://www.sciencedaily.com/news/top/" },
+          { label: "New Scientist", url: "https://www.newscientist.com/" },
+          { label: "Nature News", url: "https://www.nature.com/news" },
+          { label: "PNAS", url: "https://www.pnas.org/" },
+        ],
+      },
+      SIGNAL: {
+        icon: "◈", color: "#FFD8A8",
+        desc: "Music, sound & audio culture",
+        sites: [
+          { label: "Bandcamp Discover", url: "https://bandcamp.com/discover" },
+          { label: "Pitchfork Best New", url: "https://pitchfork.com/best/music/" },
+          { label: "NTS Radio", url: "https://www.nts.live/" },
+          { label: "Dublab", url: "https://www.dublab.com/" },
+          { label: "FACT Magazine", url: "https://www.factmag.com/" },
+          { label: "Resident Advisor", url: "https://ra.co/features" },
+          { label: "The Wire Magazine", url: "https://www.thewire.co.uk/" },
+          { label: "Tiny Desk Concerts", url: "https://www.npr.org/series/tiny-desk-concerts/" },
+        ],
+      },
+      FORM: {
+        icon: "◻", color: "#F0C8FF",
+        desc: "Art, design & visual culture",
+        sites: [
+          { label: "Are.na", url: "https://www.are.na/" },
+          { label: "It's Nice That", url: "https://www.itsnicethat.com/" },
+          { label: "Dezeen", url: "https://www.dezeen.com/" },
+          { label: "Artsy", url: "https://www.artsy.net/artworks" },
+          { label: "Dribbble Explore", url: "https://dribbble.com/shots/popular" },
+          { label: "Behance Curated", url: "https://www.behance.net/galleries" },
+          { label: "Colossal", url: "https://www.thisiscolossal.com/" },
+          { label: "Creative Applications", url: "https://www.creativeapplications.net/" },
+        ],
+      },
+      DRIFT: {
+        icon: "⊕", color: "#FFEEA8",
+        desc: "Travel, places & geography",
+        sites: [
+          { label: "Atlas Obscura Random", url: "https://www.atlasobscura.com/random" },
+          { label: "Google Arts & Culture", url: "https://artsandculture.google.com/explore" },
+          { label: "Map Crunch", url: "https://www.mapcrunch.com/" },
+          { label: "Earth View", url: "https://earthview.withgoogle.com/" },
+          { label: "World Wonders Project", url: "https://artsandculture.google.com/project/world-wonders" },
+          { label: "Nomadic Matt", url: "https://www.nomadicmatt.com/travel-guides/" },
+          { label: "Wikimapia", url: "https://wikimapia.org/" },
+          { label: "GeoGuessr", url: "https://www.geoguessr.com/" },
+        ],
+      },
+      CONSTRUCT: {
+        icon: "▣", color: "#A8E8FF",
+        desc: "Technology, code & systems",
+        sites: [
+          { label: "Hacker News", url: "https://news.ycombinator.com/" },
+          { label: "Lobste.rs", url: "https://lobste.rs/" },
+          { label: "The Changelog", url: "https://changelog.com/" },
+          { label: "ACM Queue", url: "https://queue.acm.org/" },
+          { label: "Wired", url: "https://www.wired.com/" },
+          { label: "MIT Tech Review", url: "https://www.technologyreview.com/" },
+          { label: "Ars Technica", url: "https://arstechnica.com/" },
+          { label: "Product Hunt", url: "https://www.producthunt.com/" },
+        ],
+      },
+      MIND: {
+        icon: "◉", color: "#FFB8B8",
+        desc: "Philosophy, culture & ideas",
+        sites: [
+          { label: "Aeon Magazine", url: "https://aeon.co/" },
+          { label: "The Paris Review", url: "https://www.theparisreview.org/" },
+          { label: "Stanford Encycl.", url: "https://plato.stanford.edu/entries/" },
+          { label: "The Marginalian", url: "https://www.themarginalian.org/" },
+          { label: "Edge.org", url: "https://www.edge.org/" },
+          { label: "3 Quarks Daily", url: "https://3quarksdaily.com/" },
+          { label: "Project Gutenberg", url: "https://www.gutenberg.org/browse/scores/top" },
+          { label: "LitHub", url: "https://lithub.com/" },
+        ],
+      },
+      PULSE: {
+        icon: "◇", color: "#C8FFB8",
+        desc: "Nature, ecology & the wild",
+        sites: [
+          { label: "iNaturalist", url: "https://www.inaturalist.org/observations" },
+          { label: "Nat Geo Photography", url: "https://www.nationalgeographic.com/photography/" },
+          { label: "Cornell Bird Lab", url: "https://www.allaboutbirds.org/" },
+          { label: "Ocean Portal SI", url: "https://ocean.si.edu/ocean-life" },
+          { label: "Mongabay", url: "https://mongabay.com/" },
+          { label: "Zooniverse", url: "https://www.zooniverse.org/projects" },
+          { label: "MBARI Videos", url: "https://www.mbari.org/our-videos/" },
+          { label: "BBC Earth", url: "https://www.bbcearth.com/" },
+        ],
+      },
+    };
+
+    const MOODS = {
+      explore: "Venture into unfamiliar territory",
+      learn: "Absorb new knowledge",
+      inspire: "Ignite creative thinking",
+      wander: "No destination, just drift",
+    };
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    let isDark = true;
+    let selectedMood = null;
+    let selectedCats = new Set();
+    let launching = false;
+
+    // ── DOM refs ──────────────────────────────────────────────────────────────
+    const scanlineEl = document.getElementById('scanline');
+    const themeBtn = document.getElementById('theme-btn');
+    const timeEl = document.getElementById('time-display');
+    const dateEl = document.getElementById('date-display');
+    const moodDesc = document.getElementById('mood-desc');
+    const selCount = document.getElementById('sel-count');
+    const catGrid = document.getElementById('cat-grid');
+    const launchBtn = document.getElementById('launch-btn');
+    const poolCount = document.getElementById('pool-count');
+    const logEmpty = document.getElementById('log-empty');
+    const logResult = document.getElementById('log-result');
+    const logCatName = document.getElementById('log-cat-name');
+    const logSiteName = document.getElementById('log-site-name');
+    const logSiteUrl = document.getElementById('log-site-url');
+    const footerCats = document.getElementById('footer-cats');
+
+    // ── Clock ─────────────────────────────────────────────────────────────────
+    function updateClock() {
+      const now = new Date();
+      timeEl.textContent = now.toTimeString().slice(0, 8);
+      dateEl.textContent = now.toISOString().slice(0, 10).replace(/-/g, '·');
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ── Scanline ──────────────────────────────────────────────────────────────
+    let scanPct = 0;
+    setInterval(() => {
+      scanPct = (scanPct + 0.4) % 100;
+      scanlineEl.style.top = scanPct + '%';
+    }, 30);
+
+    // ── Theme toggle ──────────────────────────────────────────────────────────
+    themeBtn.addEventListener('click', () => {
+      isDark = !isDark;
+      document.body.classList.toggle('day', !isDark);
+      themeBtn.textContent = isDark ? '◐ DAY' : '◑ NIGHT';
+    });
+
+    // ── Mood buttons ──────────────────────────────────────────────────────────
+    document.querySelectorAll('.mood-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedMood = btn.dataset.mood;
+        moodDesc.textContent = '→ ' + MOODS[selectedMood];
+      });
+    });
+
+    // ── Build category grid ───────────────────────────────────────────────────
+    Object.entries(CATEGORIES).forEach(([key, cat]) => {
+      const card = document.createElement('div');
+      card.className = 'cat-card';
+      card.dataset.key = key;
+      card.innerHTML = `
+        <div class="active-dot" style="background:${cat.color}"></div>
+        <div class="cat-icon">${cat.icon}</div>
+        <div class="cat-name">${key}</div>
+        <div class="cat-desc">${cat.desc}</div>
+        <div class="cat-count">${cat.sites.length} DESTINATIONS</div>
+      `;
+      card.addEventListener('click', () => toggleCat(key, cat, card));
+      catGrid.appendChild(card);
+    });
+
+    function toggleCat(key, cat, card) {
+      if (selectedCats.has(key)) {
+        selectedCats.delete(key);
+        card.classList.remove('active');
+        card.style.borderColor = '';
+        card.style.background = '';
+        card.querySelector('.cat-icon').style.color = '';
+        card.querySelector('.cat-count').style.color = '';
+      } else {
+        selectedCats.add(key);
+        card.classList.add('active');
+        card.style.borderColor = cat.color;
+        card.style.background = isDark ? cat.color + '10' : cat.color + '22';
+        card.querySelector('.cat-icon').style.color = cat.color;
+        card.querySelector('.cat-count').style.color = cat.color;
+      }
+      updateSelectionUI();
+    }
+
+    function updateSelectionUI() {
+      const count = selectedCats.size;
+      selCount.textContent = count + ' SELECTED';
+      selCount.style.color = count > 0 ? 'var(--fg)' : 'var(--muted)';
+
+      // Total pool
+      let total = 0;
+      selectedCats.forEach(k => total += CATEGORIES[k].sites.length);
+
+      if (count > 0) {
+        launchBtn.classList.add('ready');
+        poolCount.textContent = total + ' POSSIBLE';
+      } else {
+        launchBtn.classList.remove('ready');
+        poolCount.textContent = 'SELECT DOMAIN';
+      }
+
+      // Footer tags
+      footerCats.innerHTML = '';
+      selectedCats.forEach(k => {
+        const span = document.createElement('span');
+        span.className = 'footer-cat';
+        span.style.color = CATEGORIES[k].color;
+        span.textContent = CATEGORIES[k].icon + ' ' + k;
+        footerCats.appendChild(span);
+      });
+    }
+
+    // ── Launch ────────────────────────────────────────────────────────────────
+    launchBtn.addEventListener('click', () => {
+      if (!launchBtn.classList.contains('ready') || launching) return;
+      launching = true;
+      launchBtn.classList.add('firing');
+      launchBtn.querySelector('.launch-label').textContent = 'OPENING';
+      launchBtn.querySelector('.launch-ring').textContent = '◎';
+
+      setTimeout(() => {
+        const keys = Array.from(selectedCats);
+        const catKey = keys[Math.floor(Math.random() * keys.length)];
+        const cat = CATEGORIES[catKey];
+        const site = cat.sites[Math.floor(Math.random() * cat.sites.length)];
+
+        window.open(site.url, '_blank');
+
+        // Log result
+        logEmpty.style.display = 'none';
+        logResult.style.display = 'block';
+        logResult.style.borderColor = cat.color + '55';
+        logResult.style.background = isDark ? cat.color + '0D' : cat.color + '1A';
+        logCatName.textContent = catKey;
+        logCatName.style.color = cat.color;
+        logSiteName.textContent = site.label;
+        logSiteUrl.textContent = site.url;
+
+        launchBtn.classList.remove('firing');
+        launchBtn.querySelector('.launch-label').textContent = 'LAUNCH';
+        launchBtn.querySelector('.launch-ring').textContent = '↗';
+        launching = false;
+      }, 900);
+    });
+  </script>
+</body>
+</html>
